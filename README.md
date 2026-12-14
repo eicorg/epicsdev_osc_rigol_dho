@@ -10,7 +10,7 @@ For control GUI and plotting:
 ```pip install pypeto,pvplot```
 
 ## Run
-To start: ```python -m epicsdev_rigol_scope -r'TCPIP::192.168.27.31::INSTR'```<br>
+To start: ```python -m epicsdev_osc_rigol_dho -r'TCPIP::192.168.27.31::INSTR'```<br>
 Control GUI:<br>
 ```python -m pypeto -irigol:0: -c<path_to_repository/config> -fepicsScope```<br>
 
