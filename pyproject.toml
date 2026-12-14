@@ -3,22 +3,19 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "epicsdev_rigol_scope"
-version = "3.0.3"
+name = "epicsdev_osc_rigol_dho"
+version = "3.4.0"
+license = "BSD-3-Clause"
 authors = [
   { name="Andrey Sukhanov", email="sukhanov@bnl.gov" },
 ]
 description = "EPICS PVAccess server for RIGOL oscilloscopes"
 readme = "README.md"
-requires-python = ">=3.7"
-classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
-]
+requires-python = ">=3.10"
 dependencies = [
-  "p4p", "epicsdev>=3.0.1"
+  "epicsdev>=3.4.2",
+  "pyvisa-py",
 ]
 [project.urls]
-"Homepage" = "https://github.com/ASukhanov/epicsdev_rigol_scope"
-"Bug Tracker" = "https://github.com/ASukhanov/epicsdev_rigol_scope"
+"Homepage" = "https://github.com/ASukhanov/epicsdev_osc_rigol_dho"
+"Bug Tracker" = "https://github.com/ASukhanov/epicsdev_osc_rigol_dho"

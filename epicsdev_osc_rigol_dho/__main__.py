@@ -1,7 +1,7 @@
 """Simulated multi-channel ADC device server using epicsdev module."""
 # pylint: disable=invalid-name
-__version__= 'v3.0.3 26-02-18'# Added RMS PVs
-#TODO: Add *RMS
+# pylint: disable=line-too-long
+__version__= 'v3.4.0 26-12-13'# conform to epicsdev v3.4.3
 #TODO: Single triggering need to be automated. Firing will turn trigState to Stop.
 
 import sys
@@ -9,6 +9,7 @@ import time
 from time import perf_counter as timer
 import argparse
 import threading
+from dataclasses import dataclass
 import numpy as np
 
 import pyvisa as visa
@@ -44,7 +45,7 @@ def myPVDefs():
     {SCPI:'ACQuire:MDEPth'}],
 ['samplingRate', 'Sampling Rate',  0.,
     {U:'Hz', SCPI:'ACQuire:SRATe'}],
-['timePerDiv', f'Horizontal scale (1/{NDIVSX} of full scale)', 2.e-6, 
+['timePerDiv', f'Horizontal scale (1/{NDIVSX} of full scale)', 2.e-6,
     {F:'W', U:'S/du', SCPI: 'TIMebase:SCALe', SET:set_scpi}],
 ['tAxis',       'Horizontal axis array', [0.], {U:'S'}],
 
@@ -81,7 +82,7 @@ def myPVDefs():
     {F:'WD', SCPI:'CHANnel<n>:COUPling', SET:set_scpi}],
 ['c<n>VoltsPerDiv',  'Vertical scale',  1E-3,
     {F:'W',U:'V/du', SCPI:'CHANnel<n>:SCALe', SET:set_scpi, LL:500E-6, LH:10.}],
-['c<n>VoltOffset',  'Vertical offset',  0., 
+['c<n>VoltOffset',  'Vertical offset',  0.,
     {F:'W', U:'V', SCPI:'CHANnel<n>:OFFSet', SET:set_scpi}],
 ['c<n>Termination', 'Input termination', '1M',      {U:'Ohm'}],# fixed in RIGOL
 ['c<n>Waveform', 'Waveform array',           [0.],  {U:'du'}],
@@ -107,6 +108,8 @@ ElapsedTime = {}
 NDIVSX = 10# number of vertical divisions of the scope display
 NDIVSY = 10#
 #,,,,,,,,,,,,,,,,,,
+
+@dataclass(slots=True)
 class C_():
     """Namespace for module properties"""
     scope = None
@@ -204,7 +207,7 @@ def set_recLengthS(value, *_):
 
 def set_scpi(value, pv, *_):
     """setter for SCPI-associated PVs"""
-    print(f'set_scpi({value},{pv.name})')
+    edev.printv(f'set_scpi({value},{pv.name})')
     scpi = C_.scpi.get(pv.name,None)
     if scpi is None:
         edev.printe(f'No SCPI defined for PV {pv.name}')
@@ -224,7 +227,7 @@ def query(pvnames, explicitSCPIs=None):
     if explicitSCPIs:
         scpis += explicitSCPIs
     combinedScpi = '?;:'.join(scpis) + '?'
-    print(f'combinedScpi: {combinedScpi}')
+    edev.printv(f'combinedScpi: {combinedScpi}')
     with Threadlock:
         r = C_.scope.query(combinedScpi)
     return r.split(';')
@@ -457,7 +460,9 @@ def acquire_waveforms():
             ElapsedTime['query_wf'] -= timer() - ts
             offset = edev.pvv(f'c{ch:02}VoltOffset')
             v = (waveform - yorig - yref) * yincr
-
+            if len(v) == 0:
+                #edev.printv(f'No waveform data acquired for channel {ch}')
+                continue
             # publish
             ts = timer()
             operation = 'publishing'
@@ -505,7 +510,7 @@ def make_readSettingQuery():
         edev.printvv(f'SCPI for PV {pvname}: {scpi}, reply: {r}')
         if not scpi[0] in '!*':# only SCPI starting with !,* are not added
             C_.scpi[pvname] = scpi
-        
+
     C_.readSettingQuery = '?;'.join(C_.scpi.values()) + '?'
     edev.printv(f'readSettingQueryv {C_.readSettingQuery}')
     edev.printv(f'setterMap: {C_.setterMap}')
@@ -543,31 +548,33 @@ if __name__ == "__main__":
     epilog=f'{__version__}')
     parser.add_argument('-a', '--autosave', nargs='?', default='', help=
 'Autosave control. If not given, then autosave is enabled with default file '\
-'name /tmp/<device><index>.cache. ' \
+'name /tmp/<device><instance>.cache. ' \
 'If given without argument, then autosave is disabled' \
 'If a file name is given, then it is used for autosave.')
     parser.add_argument('-c', '--recall', action='store_false', help=
 'If given: Do not load initial values from pvCache file. That is useful when you want to start with default values, but do not want to disable autosave. By default, the initial values are loaded from the cache file if it exists.')
     parser.add_argument('-C', '--channels', type=int, default=4, help=
     'Number of channels per device')
-    parser.add_argument('-d', '--device', default='rigol', help=
-    'Device name, the PV name will be <device><index>:')
-    parser.add_argument('-i', '--index', default='0', help=
-    'Device index, the PV name will be <device><index>:') 
+    parser.add_argument('-d', '--device', default='rigol:', help=
+    'Device name, the PV name will be <device><instance>:')
+    parser.add_argument('-i', '--instance', default='0', help=
+    'Device instance, the PV name will be <device><instance>:') 
+    parser.add_argument('-l', '--list', nargs='?', default='/tmp/pvlist', help=(
+    'Directory to save list of all generated PVs. If given without argument, then no list is saved.'))
     parser.add_argument('-r', '--resource', default='TCPIP::192.168.27.31::INSTR', help=
     'Resource string to access the device, e.g. TCPIP::192.168.27.31::5555::SOCKET')
-    parser.add_argument('-p', '--putlogPV', default='putlog:dump', help=
-'Name of the PV where put operations are logged. If None, then put operations are not logged.')
+    parser.add_argument('-p', '--putlogPV', nargs='?', default='putlog:dump', help=
+        'PV used for logging put operations')
     parser.add_argument('-v', '--verbose', action='count', default=0, help=
     'Show more log messages (-vv: show even more)') 
     pargs = parser.parse_args()
     print(f'pargs: {pargs}')
 
     # Initialize epicsdev and PVs
-    pargs.prefix = f'{pargs.device}{pargs.index}:'
+    pargs.prefix = f'{pargs.device}{pargs.instance}:'
     C_.PvDefs = myPVDefs()
     PVs = edev.init_epicsdev(pargs.prefix, C_.PvDefs, pargs.verbose,
-        serverStateChanged, None, pargs.autosave, pargs.recall,
+        serverStateChanged, pargs.list, pargs.autosave, pargs.recall,
         pargs.putlogPV)
 
     # Initialize the device, using pargs if needed.
@@ -580,12 +587,18 @@ if __name__ == "__main__":
     # Main loop
     server = edev.Server(providers=[PVs])
     edev.printi(f'Server for {pargs.prefix} started. Sleeping per cycle: {repr(edev.pvv("sleep"))} S.')
-    while True:
-        state = edev.serverState()
-        if state.startswith('Exit'):
-            break
-        if not state.startswith('Stop'):
-            poll()
-        if not edev.sleep():
-            periodicUpdate()
+    try:
+        while True:
+            state = edev.serverState()
+            if state.startswith('Exit'):
+                break
+            if not state.startswith('Stop'):
+                poll()
+            if not edev.sleep():
+                periodicUpdate()
+    except KeyboardInterrupt:
+        edev.printi('Server interrupted and is exiting')
+    finally:
+        #printi('Server cleanup starting', file=sys.stderr, flush=True)
+        edev.cleanup_server(server)
     edev.printi('Server is exited')
