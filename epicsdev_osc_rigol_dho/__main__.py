@@ -1,7 +1,7 @@
 """Simulated multi-channel ADC device server using epicsdev module."""
 # pylint: disable=invalid-name
 # pylint: disable=line-too-long
-__version__= 'v3.4.0 26-12-13'# conform to epicsdev v3.4.3
+__version__= 'v3.4.1 26-12-13'# proper server cleanup
 #TODO: Single triggering need to be automated. Firing will turn trigState to Stop.
 
 import sys
@@ -586,6 +586,7 @@ if __name__ == "__main__":
 
     # Main loop
     server = edev.Server(providers=[PVs])
+    edev.init_server(server)
     edev.printi(f'Server for {pargs.prefix} started. Sleeping per cycle: {repr(edev.pvv("sleep"))} S.')
     try:
         while True:
