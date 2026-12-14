@@ -5,7 +5,7 @@ and it can run standalone on Linux, OSX, and Windows platforms.<br>
 It was tested with RIGOL DHO924 on Linux.
 
 ## Installation
-```pip install epicsdev_rigol_scope```<br>
+```pip install epicsdev_osc_rigol_dho```<br>
 For control GUI and plotting:
 ```pip install pypeto,pvplot```
 
